@@ -46,3 +46,10 @@ def document_control(rows):
         note = register_coating_disposition(row['measurements'], row['estimate'])
         register.append({'单号': row['key'], '区段': row['zone'], '处置': row['state'], **note})
     return register
+
+
+def __getattr__(name):
+    if name.startswith('__') and name.endswith('__'):
+        raise AttributeError(name)
+    from platebath._import_aliases import _module_getattr
+    return _module_getattr(name)

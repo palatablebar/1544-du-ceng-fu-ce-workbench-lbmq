@@ -97,3 +97,27 @@ def intervention_summary(rows):
     return [{'单项安排': key, '可比较单量': attempts, '超出拟合域': outlier,
              '总用量': units, '平均预测变化': round(delta/attempts,4)}
             for key,(attempts,outlier,units,delta) in sorted(actions.items())]
+
+
+# The stateful signing desk belongs to the same audit boundary as batch seals.
+from ..retest_bench.signing import (  # noqa: E402
+    SigningDesk,
+    SigningLedger,
+    TicketDesk,
+    basis_evidence,
+    resolve_combinations,
+    sign_retest_orders,
+    sign_ticket,
+)
+
+RetestDesk = SigningDesk
+RetestTicketDesk = SigningDesk
+TicketSigner = SigningDesk
+
+
+
+def __getattr__(name):
+    if name.startswith('__') and name.endswith('__'):
+        raise AttributeError(name)
+    from .._import_aliases import _module_getattr
+    return _module_getattr(name)

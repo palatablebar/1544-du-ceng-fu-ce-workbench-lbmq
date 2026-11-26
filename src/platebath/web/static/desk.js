@@ -108,6 +108,25 @@ function showDetail() {
         const details = node('dl',undefined,'record-fields');
         Object.entries(order).forEach(([key,title]) => details.append(node('dt',title),node('dd',currentItem[key])));
         card.append(details);
+        if (currentItem.signing_state || currentItem['签发依据']) {
+            card.append(node('h3','签发依据','inner-heading'));
+            const signing = node('dl',undefined,'record-fields');
+            signing.append(node('dt','保守签发状态'),node('dd',`${currentItem.signing_state ?? '—'} / ${currentItem.signing_reason ?? '—'}`));
+            signing.append(node('dt','检验组合数'),node('dd',currentItem.combination_count ?? 1));
+            signing.append(node('dt','可能超流'),node('dd',currentItem.overcurrent_possible ? '是，暂停' : '否'));
+            card.append(signing);
+            const basisRows = (currentItem['签发依据'] ?? []).map(row => ({
+                核对项: row['核对项'],
+                依据: row['内容'] ?? [row['数量'] !== undefined ? `数量 ${row['数量']}` : '', row['处置'], row['原因码'], row['说明']].filter(Boolean).join('；')
+            }));
+            if (basisRows.length) showTables(card,basisRows);
+            if (currentItem.basis_endpoint) {
+                const link = node('a','打开完整组合依据','item-link');
+                link.href = endpoint + currentItem.basis_endpoint.replace('/api/platebath','');
+                link.target = '_blank';
+                card.append(link);
+            }
+        }
         const plan = ledger.sections.find(section => section.operating_rows);
         const fieldNotes = plan?.operating_rows.filter(item => item['关联单据'] === currentItem.key);
         if (fieldNotes?.length) {
@@ -150,8 +169,8 @@ function showQueue() {
     if (!ledger) return;
     const sought = byId('filter').value.trim().toLocaleLowerCase('zh-CN');
     const state = byId('status-filter').value;
-    const rows = ledger.rows.filter(item => (!state || item.state === state) &&
-          (!sought || [item.key,item.zone,item.reason,item.evidence].some(text => text.toLocaleLowerCase('zh-CN').includes(sought))));
+    const rows = ledger.rows.filter(item => (!state || item.state === state || item.signing_state === state) &&
+          (!sought || [item.key,item.zone,item.reason,item.evidence,item.signing_reason].some(text => String(text ?? '').toLocaleLowerCase('zh-CN').includes(sought))));
     byId('row-count').textContent = `${rows.length}/${ledger.rows.length} 条`;
     byId('work-rows').replaceChildren(rows.length ? rowsTable(rows,visibleOrder,{labels:order,choose:inspect}) : node('p','当前条件下没有匹配单据','empty'));
 }

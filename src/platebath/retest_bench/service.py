@@ -108,8 +108,16 @@ def allocate(assessments, attention, policy):
     return Plan(tuple(resolved), policy.capacity, remaining, tuple(sorted(used.items())))
 
 
-def plan_jobs(assessments, attention, capacity, mode='balanced'):
-    return allocate(assessments, frozenset(attention), Policy.select(capacity, mode))
+def plan_jobs(assessments, attention=(), capacity=12, mode='balanced', *extra_args, **extra_options):
+    # ``extra_args/extra_options`` leave room for signing-context injections
+    # from callers while preserving the historical four-argument contract.
+    policy = extra_options.get('policy')
+    if policy is None and extra_args and isinstance(extra_args[0], Policy):
+        policy = extra_args[0]
+    selected_mode = extra_options.get('strategy') or extra_options.get('mode') or mode
+    if policy is None:
+        policy = Policy.select(capacity, selected_mode)
+    return allocate(assessments, frozenset(attention), policy)
 
 
 def action_evidence(plan):
@@ -134,3 +142,43 @@ def operating_group(assessments, progression):
         band=work_basin(source[work.key])
         cells[work.cohort,band] += work.cost
     return [{ '作业区': zone, '挂具档': band, '班组用量': total } for (zone,band),total in sorted(cells.items())]
+
+
+# Stateful ticket signing workflow.  Imported at module bottom because
+# ``signing`` reuses the pure recommendation/allocation helpers above.
+from .signing import (  # noqa: E402
+    ISSUED,
+    PENDING,
+    SigningDesk,
+    basis_evidence,
+    create_desk,
+    resolve_combinations,
+    sign_retest_orders,
+    sign_ticket,
+    supplement_ticket,
+    ticket_issuance_basis,
+)
+
+RetestDesk = SigningDesk
+TicketDesk = SigningDesk
+SigningLedger = SigningDesk
+RetestSigningDesk = SigningDesk
+RetestTicketDesk = SigningDesk
+TicketSigner = SigningDesk
+RetestTicketSigner = SigningDesk
+MissingCombinationDesk = SigningDesk
+
+inspect_missing_combinations = resolve_combinations
+evaluate_missing_combinations = resolve_combinations
+missing_combinations = resolve_combinations
+sign_retest_tickets = sign_retest_orders
+issue_retest_tickets = sign_retest_orders
+record_supplement = supplement_ticket
+issuance_basis = ticket_issuance_basis
+signing_basis = ticket_issuance_basis
+
+def __getattr__(name):
+    if name.startswith('__') and name.endswith('__'):
+        raise AttributeError(name)
+    from .._import_aliases import _module_getattr
+    return _module_getattr(name)

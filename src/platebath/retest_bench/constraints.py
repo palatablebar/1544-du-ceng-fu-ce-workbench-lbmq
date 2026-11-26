@@ -15,8 +15,8 @@ class WorkOrder:
             raise ValueError('处置工位与单据不匹配')
 
 
-def apply_retest_bench(hangers, admit: Callable, wait: Callable):
-    gauge_use = {}
+def apply_retest_bench(hangers, admit: Callable, wait: Callable, initial_gauge_use=None):
+    gauge_use = dict(initial_gauge_use or {})
     for hanger in hangers:
         amps, seconds, ph, area, cartridge_age, temperature = hanger.assessment.raw.input_values
         gauge_key = (hanger.job.cohort, '高流量' if amps/area>2.7 else '低流量')
@@ -29,3 +29,10 @@ def apply_retest_bench(hangers, admit: Callable, wait: Callable):
             wait(hanger, 'BATH_PURGE_CHECK', '复测前核对溶液状态')
         elif admit(hanger):
             gauge_use[gauge_key] = last_draw + duty
+
+
+def __getattr__(name):
+    if name.startswith('__') and name.endswith('__'):
+        raise AttributeError(name)
+    from platebath._import_aliases import _module_getattr
+    return _module_getattr(name)

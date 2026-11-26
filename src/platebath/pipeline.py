@@ -9,6 +9,7 @@ from .thickness_tree import service as model_service
 from .gauge_bands import service as calibration_service
 from .solution_mix import service as monitor_service
 from .retest_bench import service as dispatch_service
+from .retest_bench.signing import SigningDesk, basis_evidence
 from .coating_disposition import service as audit_service
 from .bath_lots import contracts as window_contract
 
@@ -136,6 +137,29 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     ]
     vectors = {item.key: item for item in features.live}
     row_list = rows_for(allocation, scored, vectors)
+    # Attach the conservative missing-reading signing basis without changing
+    # the established dispatch states/counts used by existing exports.
+    signing_desk = SigningDesk(documents, capacity, mode, as_of=as_of, auto_allocate=False)
+    for row in row_list:
+        basis = signing_desk.basis(row['key'])
+        # Rows must stay stable when only a future live label is added; the
+        # outer report exposes the changed sample/run fingerprint separately.
+        basis.pop('run_id', None)
+        evidence_rows = basis_evidence(basis)
+        row['signing_state'] = basis['state']
+        row['signing_reason'] = basis['reason']
+        row['signable'] = basis['signable']
+        row['combination_count'] = basis['combination_count']
+        row['possible_costs'] = basis['possible_costs']
+        row['possible_states'] = basis['possible_states']
+        row['overcurrent_possible'] = basis['overcurrent_possible']
+        row['basis_endpoint'] = f'/api/platebath/tickets/{row["key"]}/basis'
+        row['basis'] = basis
+        row['signing_basis'] = basis
+        row['ticket_basis'] = basis
+        row['issuance_basis'] = basis
+        row['basis_evidence'] = evidence_rows
+        row['签发依据'] = evidence_rows
     operating_rows = dispatch_service.operating_ledger(row_list)
     overtime = calibration_service.boundary_diagnostics(evaluated, 2.3)
     sector = calibration_service.sector_replay(evaluated, 2.3)
@@ -185,3 +209,10 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
 def preview(capacity=12, mode='balanced'):
     fixture = open_fixture()
     return execute(fixture['records'], capacity, mode, as_of=fixture['as_of'])
+
+
+def __getattr__(name):
+    if name.startswith('__') and name.endswith('__'):
+        raise AttributeError(name)
+    from ._import_aliases import _module_getattr
+    return _module_getattr(name)

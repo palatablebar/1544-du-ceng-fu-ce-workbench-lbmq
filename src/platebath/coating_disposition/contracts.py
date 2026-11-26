@@ -28,3 +28,10 @@ class BatchReceipt:
     policy_hash: str
     totals: LedgerCheck
     decisions: tuple[tuple[str, str, int, str, float], ...]
+
+
+def __getattr__(name):
+    if name.startswith('__') and name.endswith('__'):
+        raise AttributeError(name)
+    from platebath._import_aliases import _module_getattr
+    return _module_getattr(name)
